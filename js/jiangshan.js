@@ -7,17 +7,25 @@
   const feedback = $('#jiangshan-feedback');
   const message = $('#jiangshan-message');
   const retryButton = $('#jiangshan-retry');
-  const modeButton = $('#jiangshan-mode');
   const reloadButton = $('#jiangshan-reload');
   const fullscreenButton = $('#jiangshan-fullscreen');
   const externalLink = $('#jiangshan-external');
   const fallbackLink = $('#jiangshan-fallback-link');
-  const modeStatus = $('#jiangshan-mode-status');
   if (!frame) return;
 
-  const baseUrl = (frame.dataset.src || 'https://deanchen.me/jiangshan-map/').trim();
+  const defaultUrl = 'https://deanchen.me/jiangshan-map/';
+  let mapUrl;
+  try {
+    mapUrl = new URL(frame.dataset.src || defaultUrl, location.href);
+  } catch {
+    mapUrl = new URL(defaultUrl);
+  }
+  mapUrl.searchParams.delete('embed');
+  if (externalLink) externalLink.href = mapUrl.href;
+  if (fallbackLink) fallbackLink.href = mapUrl.href;
+  mapUrl.searchParams.set('embed', '1');
+  const embedUrl = mapUrl.href;
   const LOAD_HINT_DELAY = 8000;
-  let embedMode = false;
   let mounted = false;
   let slowTimer = 0;
 
@@ -25,29 +33,6 @@
     if (!slowTimer) return;
     clearTimeout(slowTimer);
     slowTimer = 0;
-  }
-
-  function buildTargetUrl(isEmbed) {
-    try {
-      const url = new URL(baseUrl, location.href);
-      if (isEmbed) url.searchParams.set('embed', '1');
-      else url.searchParams.delete('embed');
-      return url.href;
-    } catch {
-      if (!isEmbed) return baseUrl;
-      return baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'embed=1';
-    }
-  }
-
-  function syncModeUI() {
-    const targetUrl = buildTargetUrl(embedMode);
-    if (modeButton) {
-      modeButton.setAttribute('aria-pressed', String(embedMode));
-      modeButton.title = embedMode ? '切换完整视图（显示时间轴与详情侧栏）' : '切换精简视图（隐藏侧栏与介绍）';
-    }
-    if (modeStatus) modeStatus.textContent = embedMode ? '精简视图' : '完整视图';
-    if (externalLink) externalLink.href = targetUrl;
-    if (fallbackLink) fallbackLink.href = targetUrl;
   }
 
   function syncFullscreenUI() {
@@ -60,8 +45,7 @@
   }
 
   function loadFrame(force = false) {
-    const targetUrl = buildTargetUrl(embedMode);
-    if (mounted && !force && frame.getAttribute('src') === targetUrl) return;
+    if (mounted && !force && frame.getAttribute('src') === embedUrl) return;
     clearSlowTimer();
     mounted = true;
     win.dataset.loadState = 'loading';
@@ -69,10 +53,10 @@
     if (retryButton) retryButton.hidden = true;
     if (feedback) feedback.hidden = false;
     frame.hidden = false;
-    if (force && frame.getAttribute('src') === targetUrl) {
+    if (force && frame.getAttribute('src') === embedUrl) {
       frame.removeAttribute('src');
     }
-    frame.setAttribute('src', targetUrl);
+    frame.setAttribute('src', embedUrl);
     slowTimer = window.setTimeout(() => {
       slowTimer = 0;
       if (!mounted || win.dataset.loadState !== 'loading') return;
@@ -109,12 +93,6 @@
     if (feedback) feedback.hidden = false;
   });
 
-  modeButton?.addEventListener('click', () => {
-    embedMode = !embedMode;
-    syncModeUI();
-    if (mounted) loadFrame(true);
-  });
-
   reloadButton?.addEventListener('click', () => {
     loadFrame(true);
   });
@@ -134,7 +112,6 @@
   document.addEventListener('fullscreenchange', syncFullscreenUI);
 
   win.addEventListener('blanktime:window-opened', () => {
-    syncModeUI();
     syncFullscreenUI();
     loadFrame(false);
   });
@@ -147,6 +124,5 @@
     unloadFrame();
   });
 
-  syncModeUI();
   syncFullscreenUI();
 })();

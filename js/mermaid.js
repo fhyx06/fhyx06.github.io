@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const moduleURL = new URL('../vendor/mermaid/mermaid.esm.min.mjs', document.currentScript.src).href;
+  const moduleURL = new URL('../vendor/mermaid/mermaid.esm.min.js', document.currentScript.src).href;
   let library, queue = Promise.resolve(), sequence = 0;
   const states = new WeakMap();
   function load() {
